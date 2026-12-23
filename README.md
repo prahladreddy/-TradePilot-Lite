@@ -1,23 +1,29 @@
 # TradePilot Lite
 
-An installable Android-friendly PWA for **paper trading only**. It simulates a simple grid strategy for Tata Silver ETF with ₹1,00,000 virtual capital, a ₹50,000 maximum deployment budget and ₹50,000 protected reserve.
+An Android-friendly installable PWA for **paper trading only**. It simulates paired ETF grid cycles with isolated range ledgers and local browser persistence.
 
-## Run locally
-Open `index.html` in a browser for a basic local preview. PWA installation and offline caching require HTTPS (or localhost).
+## Current engine behaviour
 
-## Install on Android
-1. Host the contents of this folder on an HTTPS static host (for example GitHub Pages or Netlify).
-2. Open the HTTPS URL in Chrome on Android.
-3. Use Chrome menu → **Install app** or **Add to Home screen**.
+- Configurable equilibrium, grid step, upper/lower levels, range budget, inventory split and estimated per-order fees.
+- Upper pairs: initial inventory is sold at each PS level, bought back at the paired PB level, then sold again on the next PS crossing.
+- Lower pairs: NB buys on a downward crossing and NS sells on the next upward crossing; the pair rearms for another cycle.
+- Whole-unit sizing. Initial inventory is divided across upper levels; reserve cash is divided across lower levels.
+- The calculator uses the same budget-based whole-unit sizing as the execution engine and reports the conservative smaller-leg cycle estimate.
+- Portfolio equity includes cash, unsold initial inventory and open cycle holdings.
+- Initial purchase fees are allocated proportionally as inventory is sold, preventing duplicate or omitted fee accounting.
+- Upper-boundary exit liquidates remaining positions and returns range cash to free capital.
+- A lower-boundary breach liquidates the old range at the simulated breach price, releases remaining capital and marks the range SILENT. At its configured silent trigger, a new range is funded using available free capital (up to the previous range budget). If losses leave too little capital to fund even one initial unit, rollover waits rather than creating an invalid range.
+- Trade ledger and settings persist in browser local storage.
 
-## Simulation behaviour
-- Start runs a simulated random-walk price every 2.5 seconds while the page is active.
-- A buy is simulated when price falls by the configured grid percentage from the last grid anchor.
-- A sell is simulated when price rises by the configured grid percentage from the last anchor and paper holdings exist.
-- Whole units only. The engine reserves at least ₹50,000 of cash and limits open cost-basis exposure to ₹50,000.
-- Trades, settings and balances persist in browser local storage.
-- Default demo reference price is ₹360.00; this is not a live quote or a claim about current market price.
-- Fees/slippage are illustrative assumptions only, not m.Stock's actual charges.
+## Run and install
 
-## Important limitations
-This build does not connect to m.Stock or any market-data provider and cannot place live orders. Auto mode is a local simulation, not a 24/7 service. Android may suspend browser activity in the background, and closing the app stops simulated ticks. Do not use simulated results to infer future returns.
+Open `index.html` for a local preview. For PWA installation and offline caching, host on HTTPS (GitHub Pages is configured for this repository), open the site in Chrome on Android, then choose **Install app** or **Add to Home screen**.
+
+## Limitations
+
+- Paper simulation only: no broker connection, order routing or live NSE/ETF market feed.
+- Simulated price ticks are random and are not market data or evidence of strategy performance.
+- Orders fill at configured grid prices; real liquidity, partial fills, bid–ask spread and slippage are not simulated.
+- Brokerage and other charges are user-entered estimates. Statutory fees, GST, exchange charges, taxes and ETF-specific STT are not automatically calculated.
+- Browser background suspension can pause the simulation. This is not a 24/7 server-side trading service.
+- Do not use this build to place real orders or infer future returns.
