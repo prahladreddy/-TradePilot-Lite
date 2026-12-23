@@ -12,7 +12,7 @@ function save(){localStorage.setItem('tp_range_settings',JSON.stringify(settings
 function bounds(s=settings){return {lower:round(s.entry-s.lowerLevels*s.step),upper:round(s.entry+s.upperLevels*s.step)}}
 function rangeCost(r){return r.realized||0}
 function holdings(r){return r.cycles.reduce((n,c)=>n+c.qty,0)}
-function rangeEquity(r){return r.cash+r.initialRemaining*state.price+r.cycles.reduce((n,c)=>n+c.qty*state.price,0)}
+function rangeEquity(r){return r.cash+(r.initialRemaining||0)*state.price+r.cycles.reduce((n,c)=>n+(c.holding?c.qty*state.price:0),0)}
 function totalEquity(){return state.freeCapital+state.ranges.reduce((n,r)=>n+rangeEquity(r),0)}
 function totalRealized(){return state.ranges.reduce((n,r)=>n+r.realized,0)}
 function charge(){return settings.brokerage+settings.otherCharges}
@@ -22,52 +22,59 @@ let lowerCash=initialCash/template.lowerLevels;for(let i=1;i<=template.lowerLeve
 return r}
 function calculateSettings(){
  const get=id=>{const el=$(id);return el?Number(el.value):0};
- const entry=get('entry'),step=get('stepSize'),budget=get('rangeBudget'),perCycleTarget=get('minNet'),rangeTarget=get('totalTarget'),fee=get('brokerage')+get('otherCharges'),upperLevels=Math.max(0,Math.floor(get('upperLevels'))),lowerLevels=Math.max(0,Math.floor(get('lowerLevels')));
- const validInputs=entry>0&&step>0&&budget>0&&perCycleTarget>=0&&rangeTarget>=0&&fee>=0&&upperLevels>0&&lowerLevels>0;
- let qty=0,net=0,perCycleCapital=0,inventoryCapital=0,reserveCapital=0,practicalCapital=0,cycles=0,ret=0;
+ const entry=get('entry'),step=get('stepSize'),budget=get('rangeBudget'),target=get('minNet'),rangeTarget=get('totalTarget'),fee=get('brokerage')+get('otherCharges'),up=Math.max(1,Math.floor(get('upperLevels'))),down=Math.max(1,Math.floor(get('lowerLevels'))),pct=get('initialPct');
+ const validInputs=entry>0&&step>0&&budget>0&&target>=0&&rangeTarget>=0&&fee>=0&&pct>0&&pct<100&&entry-down*step>0;
+ let initialQty=0,upperMin=0,lowerMin=0,upperCapital=0,reserveCapital=0,cycleNet=0,cycles=0,ret=0;
  if(validInputs){
-  qty=Math.max(1,Math.ceil((perCycleTarget+2*fee)/step));
-  net=qty*step-2*fee;
-  perCycleCapital=qty*entry+fee;
-  inventoryCapital=qty*upperLevels*entry+fee;
-  reserveCapital=qty*Array.from({length:lowerLevels},(_,i)=>Math.max(0,entry-(i+1)*step)).reduce((x,y)=>x+y,0)+lowerLevels*fee;
-  practicalCapital=2*Math.max(inventoryCapital,reserveCapital);
-  cycles=net>0?Math.ceil(rangeTarget/net):0;
-  ret=practicalCapital>0?rangeTarget/practicalCapital*100:0;
+  initialQty=Math.floor((budget*pct/100)/entry);
+  const tranche=Math.floor(initialQty/up);
+  const upperQtys=Array.from({length:up},(_,i)=>i===up-1?initialQty-tranche*(up-1):tranche).filter(q=>q>0);
+  upperMin=upperQtys.length?Math.min(...upperQtys):0;
+  upperCapital=initialQty*entry+fee;
+  const lowerAllocation=budget*(1-pct/100)/down;
+  const lowerQtys=Array.from({length:down},(_,i)=>Math.floor(lowerAllocation/(entry-(i+1)*step))).filter(q=>q>0);
+  lowerMin=lowerQtys.length?Math.min(...lowerQtys):0;
+  reserveCapital=lowerAllocation*down+down*fee;
+  const upperNet=upperMin*step-2*fee,lowerNet=lowerMin*step-2*fee;
+  cycleNet=Math.min(upperNet,lowerNet);
+  cycles=cycleNet>0?Math.ceil(rangeTarget/cycleNet):0;
+  ret=budget>0?rangeTarget/budget*100:0;
  }
- $('calcQty').textContent=validInputs?qty.toLocaleString('en-IN')+' units':'Enter valid inputs';
- $('calcCycleNet').textContent=validInputs?fmt(net):'—';
- $('calcRequiredCapital').textContent=validInputs?fmt(perCycleCapital):'—';
- $('calcCycles').textContent=validInputs?(rangeTarget===0?'0 cycles':net>0?cycles.toLocaleString('en-IN')+' cycles':'Not achievable'):'—';
- $('calcReturn').textContent=validInputs?ret.toFixed(2)+'%':'—';
- $('calcInitialCapital').textContent=validInputs?fmt(inventoryCapital):'—';
+ const feasible=validInputs&&initialQty>=up&&upperMin>0&&lowerMin>0&&cycleNet>=target;
+ $('calcQty').textContent=validInputs?'Upper '+upperMin.toLocaleString('en-IN')+' / lower '+lowerMin.toLocaleString('en-IN')+' units':'Enter valid inputs';
+ $('calcCycleNet').textContent=validInputs?fmt(cycleNet):'—';
+ $('calcRequiredCapital').textContent=validInputs?fmt(upperMin*entry+fee):'—';
+ $('calcInitialCapital').textContent=validInputs?fmt(upperCapital):'—';
  $('calcReserveCapital').textContent=validInputs?fmt(reserveCapital):'—';
- $('calcPracticalCapital').textContent=validInputs?fmt(practicalCapital):'—';
- $('calcFeasibility').textContent=validInputs?(budget>=practicalCapital?'Configured budget is sufficient':'Increase range capital'):'—';
- $('calcNote').textContent=validInputs?'Model: buy '+qty.toLocaleString('en-IN')+' units per grid leg. Initial inventory funds all upper legs at equilibrium; reserve cash funds each lower leg at its buy level. The 50% / 50% split is preserved by sizing total range capital to twice the larger side. Fees are estimated per order. This is a conservative funding estimate, not a profit guarantee.':'Enter positive equilibrium, step, levels and capital to calculate the full-range allocation.';
+ $('calcPracticalCapital').textContent=validInputs?fmt(budget):'—';
+ $('calcCycles').textContent=validInputs?(rangeTarget===0?'0 cycles':cycleNet>0?cycles.toLocaleString('en-IN')+' cycles':'Not achievable'):'—';
+ $('calcReturn').textContent=validInputs?ret.toFixed(2)+'%':'—';
+ $('calcFeasibility').textContent=validInputs?(feasible?'Configured engine sizing meets target':'Increase budget, reduce levels or lower target'):'—';
+ $('calcNote').textContent=validInputs?'Engine-aligned estimate: quantities are derived from the configured budget and inventory split using the same whole-unit sizing as the paper engine. Upper legs share initial inventory; lower legs share reserve cash. The displayed cycle profit uses the smaller leg quantity after estimated two-order charges. Actual fills, slippage and statutory charges are not modelled.':'Enter positive equilibrium, step, levels and capital; ensure the lowest buy level remains above zero.';
 }
 function valid(){if(!settings.name.trim()||!settings.symbol.trim())return 'Enter a range name and ETF label.';if(settings.entry<=0||settings.step<=0||settings.lowerLevels<1||settings.upperLevels<1||settings.totalCapital<1000||settings.rangeBudget<1000)return 'Prices, levels and capital must be positive.';if(settings.initialPct<=0||settings.initialPct>=100)return 'Initial inventory percentage must be between 1 and 99.';if(settings.brokerage<0||settings.otherCharges<0||settings.minNet<0||settings.totalTarget<0)return 'Charges and profit targets cannot be negative.';if(settings.rangeBudget>settings.totalCapital)return 'Range budget cannot exceed total capital pool.';return ''}
 function readForm(){settings={name:$('rangeName').value.trim(),symbol:$('symbol').value.trim(),entry:+$('entry').value,step:+$('stepSize').value,lowerLevels:+$('lowerLevels').value,upperLevels:+$('upperLevels').value,totalCapital:+$('totalCapital').value,rangeBudget:+$('rangeBudget').value,initialPct:+$('initialPct').value,brokerage:+$('brokerage').value,otherCharges:+$('otherCharges').value,minNet:+$('minNet').value,totalTarget:+$('totalTarget').value,poll:+$('pollSeconds').value}}
 function fillForm(){for(const [id,v] of Object.entries({rangeName:settings.name,symbol:settings.symbol,entry:settings.entry,stepSize:settings.step,lowerLevels:settings.lowerLevels,upperLevels:settings.upperLevels,totalCapital:settings.totalCapital,rangeBudget:settings.rangeBudget,initialPct:settings.initialPct,brokerage:settings.brokerage,otherCharges:settings.otherCharges,minNet:settings.minNet,totalTarget:settings.totalTarget??5000,pollSeconds:settings.poll}))$(id).value=v}
 function createConfiguredRange(){readForm();let e=valid();if(e){$('settingsMessage').textContent=e;return}if(state.ranges.some(r=>r.name===settings.name&&r.state!=='CLOSED')){$('settingsMessage').textContent='An open range already uses this name.';return}if(state.freeCapital<settings.rangeBudget){$('settingsMessage').textContent='Insufficient free capital. Increase the total capital pool or reduce the range budget.';return}let r=newRange(settings.name,settings.entry,settings.rangeBudget);if(!r){$('settingsMessage').textContent='Capital is insufficient to purchase the initial inventory and fees.';return}state.freeCapital-=settings.rangeBudget;r.cash+=0;r.startCapital=settings.rangeBudget;state.ranges.push(r);state.price=settings.entry;state.history.push(state.price);$('manualPrice').value=state.price;save();$('settingsMessage').textContent='Range funded. Initial inventory purchased at equilibrium in paper ledger.';render()}
-function autoNextRange(old){old.silentTrigger=round(old.lower-2*old.step);let nextEntry=old.silentTrigger;let base=settings.name.replace(/-\d+(\.\d+)?$/,'');let nextName=base+'-'+String(nextEntry).replace('.','_');if(state.freeCapital<old.budget){old.transition='WAITING FOR FREE CAPITAL';return}let t={...settings,entry:nextEntry,name:nextName};let next=newRange(t.name,nextEntry,old.budget,t);if(!next){old.transition='WAITING FOR FREE CAPITAL';return}state.freeCapital-=old.budget;next.startCapital=old.budget;state.ranges.push(next);old.transition='NEXT RANGE CREATED';}
+function liquidateSilentRange(r,price){if(r.liquidated)return;for(const c of r.cycles){if(c.holding&&c.qty>0){let q=c.qty;let proceeds=price*q-feesPerOrder();let net=(price-c.entry)*q-feesPerOrder()*2;r.cash+=proceeds;r.realized+=net;r.fees+=feesPerOrder();record(r,c,'SILENT EXIT SELL',price,q,net);c.holding=false;c.qty=0;c.entry=null;c.armed=false;}}if(r.initialRemaining>0){let q=r.initialRemaining;let fee=r.initialFeeRemaining??0;let proceeds=price*q-feesPerOrder();let net=(price-r.entry)*q-feesPerOrder()-fee;r.cash+=proceeds;r.realized+=net;r.fees+=feesPerOrder();record(r,{id:'INITIAL'},'SILENT INITIAL EXIT',price,q,net);r.initialRemaining=0;r.initialFeeRemaining=0;}state.freeCapital+=r.cash;r.cash=0;r.liquidated=true;}
+function autoNextRange(old){let nextEntry=old.silentTrigger;let base=settings.name.replace(/-\\d+(\\.\\d+)?$/,'');let nextName=base+'-'+String(nextEntry).replace('.','_');if(state.freeCapital+1e-8<old.budget){old.transition='WAITING FOR FREE CAPITAL';return}let t={...settings,entry:nextEntry,name:nextName};let next=newRange(t.name,nextEntry,old.budget,t);if(!next){old.transition='WAITING FOR FREE CAPITAL';return}state.freeCapital-=old.budget;next.startCapital=old.budget;state.ranges.push(next);old.transition='NEXT RANGE CREATED';}
 function feesPerOrder(){return charge()}
 function buy(c,r,price,qty,kind){let projectedNet=(c.sell-price)*qty-feesPerOrder()*2;if(projectedNet<=0)return false;let cost=price*qty+feesPerOrder();if(cost>r.cash+1e-8)return false;r.cash-=cost;r.fees+=feesPerOrder();c.qty=qty;c.holding=true;c.entry=price;c.armed=false;record(r,c,kind+' BUY',price,qty);return true}
 function sell(c,r,price,kind){let gross=(price-c.entry)*c.qty;let net=gross-feesPerOrder()*2;let proceeds=price*c.qty-feesPerOrder();r.cash+=proceeds;r.fees+=feesPerOrder();r.realized+=net;c.lastNet=net;record(r,c,kind+' SELL',price,c.qty,net);c.holding=false;c.armed=true;c.qty=0;c.entry=null;return net}
 function tradeRange(r,prev,now){if(r.state!=='ACTIVE')return;
 for(const c of r.cycles){if(c.side==='UPPER'){
- if(c.status==='INITIAL_HOLDING'&&prev<c.sell&&now>=c.sell){let q=c.lastQty;r.initialRemaining-=q;let allocatedBuyFee=(r.initialFeeRemaining??0)*q/Math.max(1,r.initialRemaining);let net=(c.sell-r.entry)*q-feesPerOrder()-allocatedBuyFee;r.initialFeeRemaining=Math.max(0,(r.initialFeeRemaining??0)-allocatedBuyFee);if(net<=0)continue;r.cash+=c.sell*q-feesPerOrder();r.fees+=feesPerOrder();r.realized+=net;c.lastNet=net;c.qty=0;c.entry=null;c.status='WAITING_BUYBACK';c.armed=true;record(r,c,'INITIAL SELL',c.sell,q,net);}
+ if(c.status==='INITIAL_HOLDING'&&prev<c.sell&&now>=c.sell){let q=c.lastQty;let allocatedBuyFee=(r.initialBuyFee??0)*q/Math.max(1,r.initialQty);let net=(c.sell-r.entry)*q-feesPerOrder()-allocatedBuyFee;if(net<=0){c.status='INITIAL_HOLDING';continue;}r.initialRemaining=Math.max(0,r.initialRemaining-q);r.initialFeeRemaining=Math.max(0,(r.initialFeeRemaining??0)-allocatedBuyFee);r.cash+=c.sell*q-feesPerOrder();r.fees+=feesPerOrder();r.realized+=net;c.lastNet=net;c.qty=0;c.entry=null;c.status='WAITING_BUYBACK';c.armed=true;record(r,c,'INITIAL SELL',c.sell,q,net);}
  else if(c.status==='WAITING_BUYBACK'&&prev>c.buy&&now<=c.buy){let q=c.lastQty;if(buy(c,r,c.buy,q,'UPPER REBUY'))c.status='HOLDING_CYCLE';}
  else if(c.status==='HOLDING_CYCLE'&&prev<c.sell&&now>=c.sell){let q=c.qty;sell(c,r,c.sell,'UPPER CYCLE');c.lastQty=q;c.status='WAITING_BUYBACK';}
 }else{if(!c.holding&&c.armed&&prev>c.buy&&now<=c.buy){let q=Math.floor(c.allocation/c.buy);if(q>0)buy(c,r,c.buy,q,'LOWER');}else if(c.holding&&prev<c.sell&&now>=c.sell){sell(c,r,c.sell,'LOWER');}}}
 if(now>=r.upper){let remaining=r.initialRemaining;for(const c of r.cycles){if(c.holding){let q=c.qty;let net=(now-c.entry)*q-feesPerOrder()*2;r.cash+=now*q-feesPerOrder();r.realized+=net;r.fees+=feesPerOrder();record(r,c,'RANGE EXIT SELL',now,q,net);c.holding=false;c.qty=0;c.entry=null;} }if(remaining>0){let initialFee=(r.initialFeeRemaining??0);let net=(now-r.entry)*remaining-feesPerOrder()-initialFee;r.cash+=now*remaining-feesPerOrder();r.initialFeeRemaining=0;r.realized+=net;r.fees+=feesPerOrder();record(r,{id:'INITIAL'},'FINAL EXIT SELL',now,remaining,net);r.initialRemaining=0;}r.state='CLOSED';r.closedAt=new Date().toISOString();state.freeCapital+=r.cash;r.cash=0;return;}
-if(now<r.lower){r.state='SILENT';r.silentTrigger=round(r.lower-2*r.step);r.transition='WAITING FOR NEXT EQUILIBRIUM';}
+if(now<r.lower){r.state='SILENT';r.silentTrigger=round(r.lower-2*r.step);r.transition='WAITING FOR NEXT EQUILIBRIUM';liquidateSilentRange(r,now);}
 }
 function processPrice(p){if(!Number.isFinite(p)||p<=0)return;let prev=state.price;state.price=round(p);for(const r of [...state.ranges]){if(r.state==='ACTIVE')tradeRange(r,prev,state.price);}for(const r of state.ranges){if(r.state==='SILENT'&&state.price<=r.silentTrigger&&r.transition!=='NEXT RANGE CREATED'){autoNextRange(r);}}state.history.push(state.price);if(state.history.length>160)state.history.shift();save();render()}
 function tick(){if(!state.running)return;let step=settings.step;let equilibrium=state.ranges.find(r=>r.state==='ACTIVE')?.entry??settings.entry;let shock=(Math.random()-.5)*step*8;let pullback=(equilibrium-state.price)*0.08;processPrice(Math.max(.01,state.price+shock+pullback))}
 function start(){if(!state.ranges.some(r=>r.state==='ACTIVE'||r.state==='SILENT')){alert('Create and fund a range first.');return}state.running=true;clearInterval(timer);timer=setInterval(tick,settings.poll*1000);save();render()}
 function pause(){state.running=false;clearInterval(timer);timer=null;save();render()}
-function pnlOpen(){return state.ranges.reduce((n,r)=>n+r.cycles.reduce((m,c)=>m+(c.holding?(state.price-c.entry)*c.qty:0),0)+r.initialRemaining*(state.price-r.entry)-(r.initialFeeRemaining??0),0)}
+function pnlOpen(){return state.ranges.reduce((n,r)=>n+r.cycles.reduce((m,c)=>m+(c.holding?(state.price-c.entry)*c.qty:0),0)+(r.initialRemaining||0)*(state.price-r.entry)-(r.initialFeeRemaining??0),0)}
 function render(){let active=state.ranges.find(r=>r.state==='ACTIVE');let silent=state.ranges.filter(r=>r.state==='SILENT').length;let closed=state.ranges.filter(r=>r.state==='CLOSED').length;let unreal=pnlOpen();let net=totalRealized()+unreal;let equity=totalEquity();$('portfolioValue').textContent=fmt(equity);$('netPnl').textContent=(net>=0?'+':'')+fmt(net);$('netPnl').className=net>=0?'positive':'negative';$('freeCapital').textContent=fmt(state.freeCapital);$('rangeCounts').textContent=state.ranges.filter(r=>r.state==='ACTIVE').length+' / '+silent;$('completedCycles').textContent=state.trades.filter(t=>t.action.includes('SELL')&&!t.action.includes('INITIAL')&&!t.action.includes('EXIT')).length;$('marketPrice').textContent=fmt(state.price);$('symbolDisplay').textContent=settings.symbol;$('pollStatus').textContent='HIGH-VOLATILITY TEST · up to ±4 grid steps/tick · no live market feed';$('activeRangeName').textContent=active?active.name:'No active range';$('rangeStateTag').textContent=active?'ACTIVE':silent?'SILENT':'READY';$('upperDisplay').textContent=active?fmt(active.upper):'—';$('equilibriumDisplay').textContent=active?fmt(active.entry):'—';$('lowerDisplay').textContent=active?fmt(active.lower):'—';$('stepDisplay').textContent=fmt(settings.step);$('rangeBudgetDisplay').textContent=active?fmt(active.budget):'—';$('pollDisplay').textContent=settings.poll+' sec';$('rangePnlDisplay').textContent=active?fmt(active.realized):'—';$('statusDot').className=state.running?'dot running':'dot';$('botStatus').textContent=state.running?'PAPER ENGINE RUNNING':'STOPPED';$('startBtn').disabled=state.running;$('pauseBtn').disabled=!state.running;
 $('tradeRows').innerHTML=state.trades.length?state.trades.slice(0,100).map(t=>'<tr><td>'+t.time+'</td><td>'+t.range+'</td><td>'+t.grid+'</td><td>'+t.action+'</td><td>'+fmt(t.price)+'</td><td>'+t.qty+'</td><td>'+fmt(t.net)+'</td></tr>').join(''):'<tr><td colspan="7" class="empty">No executions yet.</td></tr>';
 $('rangeRows').innerHTML=state.ranges.map(r=>'<tr><td>'+r.name+'</td><td>'+r.state+(r.transition?' · '+r.transition:'')+'</td><td>'+fmt(r.lower)+'</td><td>'+fmt(r.entry)+'</td><td>'+fmt(r.upper)+'</td><td>'+fmt(r.budget)+'</td><td>'+fmt(r.realized)+'</td><td>'+holdings(r)+'</td></tr>').join('')||'<tr><td colspan="8" class="empty">No ranges funded yet.</td></tr>';
