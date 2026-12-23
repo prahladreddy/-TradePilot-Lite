@@ -6,6 +6,8 @@ function load(k,d){try{return JSON.parse(localStorage.getItem(k))??structuredClo
 let settings=load('tp_range_settings',defaults);
 let state=load('tp_range_state',{price:150,running:false,freeCapital:100000,ranges:[],trades:[],history:[150],nextRange:1});
 let timer=null;
+for(const r of state.ranges){let up=0,down=0;for(const c of r.cycles){if(c.side==='UPPER'){up++;c.id='PS'+up+'/PB'+up;}else if(c.side==='LOWER'){down++;c.id='NB'+down+'/NS'+down;}}}
+
 function save(){localStorage.setItem('tp_range_settings',JSON.stringify(settings));localStorage.setItem('tp_range_state',JSON.stringify({...state,running:false}))}
 function bounds(s=settings){return {lower:round(s.entry-s.lowerLevels*s.step),upper:round(s.entry+s.upperLevels*s.step)}}
 function rangeCost(r){return r.realized||0}
@@ -15,8 +17,8 @@ function totalEquity(){return state.freeCapital+state.ranges.reduce((n,r)=>n+ran
 function totalRealized(){return state.ranges.reduce((n,r)=>n+r.realized,0)}
 function charge(){return settings.brokerage+settings.otherCharges}
 function record(r,c,action,price,qty,net=0){state.trades.unshift({time:new Date().toLocaleTimeString(),range:r.name,grid:c.id,action,price,qty,net});if(state.trades.length>500)state.trades.length=500}
-function newRange(name,entry,budget,template=settings){let b=bounds({...template,entry});let initialCash=budget*(1-template.initialPct/100),inventoryCash=budget*template.initialPct/100;let initialQty=Math.floor(inventoryCash/entry);let initialCost=initialQty*entry+charge();if(initialQty<1||initialCost>budget)return null;let r={id:'R'+state.nextRange++,name,entry,lower:b.lower,upper:b.upper,step:template.step,lowerLevels:template.lowerLevels,upperLevels:template.upperLevels,budget,cash:budget-initialCost,initialQty,initialRemaining:initialQty,realized:0,fees:charge(),state:'ACTIVE',silentTrigger:null,cycles:[],created:new Date().toISOString()};let tranche=Math.floor(initialQty/template.upperLevels);for(let i=1;i<=template.upperLevels;i++){let q=i===template.upperLevels?initialQty-tranche*(template.upperLevels-1):tranche;if(q>0)r.cycles.push({id:'U'+i,side:'UPPER',buy:round(entry+(i-1)*template.step),sell:round(entry+i*template.step),qty:0,initialQty:q,holding:false,armed:true,status:'INITIAL_HOLDING',lastNet:0,lastQty:q});}
-let lowerCash=initialCash/template.lowerLevels;for(let i=1;i<=template.lowerLevels;i++){let buy=round(entry-i*template.step);r.cycles.push({id:'L'+i,side:'LOWER',buy,sell:round(buy+template.step),qty:0,holding:false,armed:true,lastNet:0,allocation:lowerCash});}
+function newRange(name,entry,budget,template=settings){let b=bounds({...template,entry});let initialCash=budget*(1-template.initialPct/100),inventoryCash=budget*template.initialPct/100;let initialQty=Math.floor(inventoryCash/entry);let initialCost=initialQty*entry+charge();if(initialQty<1||initialCost>budget)return null;let r={id:'R'+state.nextRange++,name,entry,lower:b.lower,upper:b.upper,step:template.step,lowerLevels:template.lowerLevels,upperLevels:template.upperLevels,budget,cash:budget-initialCost,initialQty,initialRemaining:initialQty,realized:0,fees:charge(),state:'ACTIVE',silentTrigger:null,cycles:[],created:new Date().toISOString()};let tranche=Math.floor(initialQty/template.upperLevels);for(let i=1;i<=template.upperLevels;i++){let q=i===template.upperLevels?initialQty-tranche*(template.upperLevels-1):tranche;if(q>0)r.cycles.push({id:'PS'+i+'/PB'+i,side:'UPPER',buy:round(entry+(i-1)*template.step),sell:round(entry+i*template.step),qty:0,initialQty:q,holding:false,armed:true,status:'INITIAL_HOLDING',lastNet:0,lastQty:q});}
+let lowerCash=initialCash/template.lowerLevels;for(let i=1;i<=template.lowerLevels;i++){let buy=round(entry-i*template.step);r.cycles.push({id:'NB'+i+'/NS'+i,side:'LOWER',buy,sell:round(buy+template.step),qty:0,holding:false,armed:true,lastNet:0,allocation:lowerCash});}
 return r}
 function calculateSettings(){
  const get=id=>{const el=$(id);return el?Number(el.value):0};
