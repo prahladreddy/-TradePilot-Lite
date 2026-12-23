@@ -1,0 +1,12 @@
+{
+  "name": "TradePilot Lite",
+  "short_name": "TradePilot",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#080f1c",
+  "theme_color": "#0b1220",
+  "description": "Local paper-trading grid simulator for Tata Silver ETF.",
+  "icons": [{"src":"icon.svg","sizes":"any","type":"image/svg+xml","purpose":"any maskable"}]
+}
