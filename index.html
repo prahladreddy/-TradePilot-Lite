@@ -1,60 +1,15 @@
 <!doctype html>
-<html lang="en">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-  <meta name="theme-color" content="#0b1220">
-  <meta name="description" content="TradePilot Lite paper trading grid bot for Tata Silver ETF.">
-  <title>TradePilot Lite</title>
-  <link rel="manifest" href="manifest.webmanifest">
-  <link rel="icon" href="icon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="styles.css">
-</head>
-<body>
-  <header class="topbar">
-    <div class="brand"><div class="brand-mark">T</div><div><strong>TradePilot</strong><small>LITE · PAPER TRADING</small></div></div>
-    <div class="status"><span class="dot" id="statusDot"></span><span id="botStatus">BOT PAUSED</span></div>
-  </header>
-  <main>
-    <section class="hero panel">
-      <div class="hero-head"><div><p class="eyebrow">VIRTUAL PORTFOLIO VALUE</p><h1 id="portfolioValue">₹1,00,000.00</h1></div><div class="mode-pill">SIMULATION ONLY</div></div>
-      <div class="hero-grid">
-        <div><span>Net P&amp;L</span><strong id="netPnl" class="positive">₹0.00</strong></div>
-        <div><span>Available cash</span><strong id="cashValue">₹1,00,000</strong></div>
-        <div><span>ETF holdings</span><strong id="holdingValue">₹0</strong></div>
-        <div><span>Deployed / limit</span><strong id="deployedValue">₹0 / ₹50,000</strong></div>
-      </div>
-      <div class="controls">
-        <button class="btn primary" id="startBtn">▶ Start bot</button>
-        <button class="btn secondary" id="pauseBtn" disabled>Ⅱ Pause</button>
-        <button class="btn danger" id="stopBtn">■ Emergency stop</button>
-      </div>
-    </section>
-    <section class="grid two">
-      <article class="panel price-panel">
-        <div class="section-head"><div><p class="eyebrow">TATA SILVER ETF</p><h2 id="symbol">TATSILV · NSE</h2></div><span class="tag amber">DEMO PRICE</span></div>
-        <div class="price" id="marketPrice">₹360.00</div>
-        <div class="muted" id="priceChange">Reference price · simulated movement</div>
-        <div class="chart-wrap"><canvas id="priceChart" aria-label="Simulated price chart"></canvas></div>
-        <div class="price-actions"><label for="manualPrice">Set paper price (₹)</label><div class="inline"><input id="manualPrice" type="number" min="1" step="0.01" value="360"><button class="btn secondary small" id="setPriceBtn">Apply</button></div></div>
-      </article>
-      <article class="panel">
-        <div class="section-head"><div><p class="eyebrow">GRID STRATEGY</p><h2>Configuration</h2></div><span class="tag green">AUTO</span></div>
-        <div class="metric-list">
-          <div><span>Virtual capital</span><b>₹1,00,000</b></div><div><span>Maximum deployment</span><b>₹50,000</b></div><div><span>Protected reserve</span><b>₹50,000</b></div><div><span>Grid spacing</span><b id="spacingLabel">1.0%</b></div><div><span>Order budget</span><b id="orderLabel">₹5,000</b></div>
-        </div>
-        <div class="field-row"><label for="spacing">Grid spacing (%)</label><input id="spacing" type="number" min="0.2" max="10" step="0.1" value="1"></div><div class="field-row"><label for="orderSize">Order budget (₹)</label><input id="orderSize" type="number" min="500" max="10000" step="500" value="5000"></div><div class="field-row"><label for="feeRate">Estimated fee + slippage per side (%)</label><input id="feeRate" type="number" min="0" max="2" step="0.01" value="0.10"></div>
-        <p class="hint">These are simulation assumptions, not m.Stock charges. Orders use whole ETF units.</p>
-      </article>
-    </section>
-    <section class="grid two">
-      <article class="panel"><div class="section-head"><div><p class="eyebrow">EXPOSURE</p><h2>Capital allocation</h2></div></div><div class="allocation"><div class="allocation-bar"><span id="usedBar"></span></div><div class="allocation-labels"><span id="usedText">₹0 deployed</span><span>₹50,000 limit</span></div></div><div class="metric-list"><div><span>Cash reserved</span><b id="reserveValue">₹50,000</b></div><div><span>Open lots</span><b id="lotsValue">0</b></div><div><span>Completed sell cycles</span><b id="cyclesValue">0</b></div><div><span>Estimated costs</span><b id="costsValue">₹0.00</b></div></div></article>
-      <article class="panel"><div class="section-head"><div><p class="eyebrow">BOT ACTIVITY</p><h2>Latest event</h2></div></div><div class="event-box"><div class="event-icon">⌁</div><div><strong id="latestEvent">Waiting to start</strong><p id="latestEventDetail">Start the bot to run the paper grid strategy.</p></div></div><div class="metric-list compact"><div><span>Execution mode</span><b>Paper only</b></div><div><span>Broker connection</span><b class="muted">Not connected</b></div><div><span>Market data</span><b class="muted">Simulated / manual</b></div></div></article>
-    </section>
-    <section class="panel"><div class="section-head"><div><p class="eyebrow">SIMULATED EXECUTIONS</p><h2>Trade history</h2></div><button class="text-btn" id="clearHistoryBtn">Clear history</button></div><div class="table-wrap"><table><thead><tr><th>Time</th><th>Side</th><th>Price</th><th>Units</th><th>Gross</th><th>Net P&amp;L</th></tr></thead><tbody id="tradeRows"><tr><td colspan="6" class="empty">No simulated trades yet.</td></tr></tbody></table></div></section>
-    <section class="notice"><strong>Paper trading only.</strong> This prototype does not connect to m.Stock, fetch live quotes, or place real orders. The auto mode generates simulated price movements while the app is open. Browser/Android background limits mean it is not a 24/7 unattended trading service. Do not use simulated results as evidence of future returns.</section>
-  </main>
-  <footer>TRADEPILOT LITE <span>·</span> Local-only paper trading workspace</footer>
-  <script src="app.js"></script>
-</body>
-</html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#0b1220"><meta name="description" content="TradePilot Lite configurable PS/PB/NS/NB cycle paper trading engine"><title>TradePilot Lite</title><link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon.svg" type="image/svg+xml"><link rel="stylesheet" href="styles.css"></head>
+<body><header class="topbar"><div class="brand"><div class="brand-mark">T</div><div><strong>TradePilot</strong><small>CYCLE ENGINE · PAPER MODE</small></div></div><div class="status"><span class="dot" id="statusDot"></span><span id="botStatus">STOPPED</span></div></header>
+<main>
+<nav class="tabs"><button class="tab active" data-tab="dashboard">Dashboard</button><button class="tab" data-tab="settings">Strategy settings</button><button class="tab" data-tab="cycles">Cycle monitor</button></nav>
+<section id="dashboard" class="tab-page active">
+<section class="hero panel"><div class="hero-head"><div><p class="eyebrow">PAPER PORTFOLIO VALUE</p><h1 id="portfolioValue">₹1,00,000.00</h1></div><div class="mode-pill">SIMULATION ONLY</div></div><div class="hero-grid"><div><span>Net P&amp;L</span><strong id="netPnl" class="positive">₹0.00</strong></div><div><span>Available cash</span><strong id="cashValue">₹1,00,000</strong></div><div><span>Open positions</span><strong id="openPositions">0</strong></div><div><span>Completed cycles</span><strong id="completedCycles">0</strong></div></div><div class="controls"><button class="btn primary" id="startBtn">▶ Start engine</button><button class="btn secondary" id="pauseBtn" disabled>Ⅱ Pause</button><button class="btn danger" id="stopBtn">■ Emergency stop</button></div></section>
+<section class="grid two"><article class="panel"><div class="section-head"><div><p class="eyebrow">MARKET PRICE</p><h2 id="symbol">DEMO SYMBOL</h2></div><span class="tag amber">SIMULATED QUOTE</span></div><div class="price" id="marketPrice">₹150.00</div><div class="muted" id="pollStatus">Polling interval: 30 seconds · simulation only</div><div class="chart-wrap"><canvas id="priceChart"></canvas></div><div class="price-actions"><label for="manualPrice">Manually set test price (₹)</label><div class="inline"><input id="manualPrice" type="number" min="0.01" step="0.01" value="150"><button class="btn secondary small" id="setPriceBtn">Apply test price</button></div></div></article>
+<article class="panel"><div class="section-head"><div><p class="eyebrow">ACTIVE STRATEGY</p><h2>Configured range</h2></div><span class="tag green">PS/PB/NS/NB</span></div><div class="range-summary"><div><span>Maximum</span><b id="maxDisplay">₹160</b></div><div><span>Entry</span><b id="entryDisplay">₹150</b></div><div><span>Minimum</span><b id="minDisplay">₹140</b></div></div><div class="metric-list"><div><span>Step size</span><b id="stepDisplay">₹1.00</b></div><div><span>Cycles per side</span><b id="cycleDisplay">10 + 10</b></div><div><span>Next poll</span><b id="nextPoll">30 sec</b></div></div><button class="btn secondary full" data-goto="settings">Edit strategy settings</button></article></section>
+<section class="panel"><div class="section-head"><div><p class="eyebrow">RECENT EXECUTIONS</p><h2>Trade history</h2></div><button class="text-btn" id="clearHistoryBtn">Clear history</button></div><div class="table-wrap"><table><thead><tr><th>Time</th><th>Cycle</th><th>Action</th><th>Price</th><th>Qty</th><th>Realized P&amp;L</th></tr></thead><tbody id="tradeRows"><tr><td colspan="6" class="empty">No paper executions yet.</td></tr></tbody></table></div></section>
+</section>
+<section id="settings" class="tab-page"><article class="panel"><div class="section-head"><div><p class="eyebrow">CONFIGURATION</p><h2>Strategy settings</h2></div><span class="tag green">SAVED LOCALLY</span></div><p class="hint">Changes are applied to the cycle engine after you save. Stop the engine before changing range or step size.</p><div class="settings-grid"><div class="field-row"><label for="entry">Entry price (₹)</label><input id="entry" type="number" min="0.01" step="0.01" value="150"></div><div class="field-row"><label for="minPrice">Minimum range (₹)</label><input id="minPrice" type="number" min="0.01" step="0.01" value="140"></div><div class="field-row"><label for="maxPrice">Maximum range (₹)</label><input id="maxPrice" type="number" min="0.01" step="0.01" value="160"></div><div class="field-row"><label for="cyclesPerSide">Cycles per side</label><input id="cyclesPerSide" type="number" min="1" max="100" step="1" value="10"></div><div class="field-row"><label for="stepSize">Step size (₹)</label><input id="stepSize" type="number" min="0.01" step="0.01" value="1"></div><div class="field-row"><label for="pollSeconds">Refresh / polling interval</label><select id="pollSeconds"><option value="10">10 seconds</option><option value="30" selected>30 seconds</option><option value="60">1 minute</option><option value="300">5 minutes</option></select></div><div class="field-row"><label for="orderQty">Quantity per cycle</label><input id="orderQty" type="number" min="1" step="1" value="1"></div><div class="field-row"><label for="startingCapital">Paper capital (₹)</label><input id="startingCapital" type="number" min="1000" step="1000" value="100000"></div></div><div class="controls"><button class="btn primary" id="saveSettingsBtn">Save settings</button><button class="btn secondary" id="resetSettingsBtn">Reset defaults</button></div><p id="settingsMessage" class="hint" role="status">Default strategy: entry ₹150, range ₹140–₹160, 10 cycles each side, ₹1 step, 30-second polling.</p></article><article class="panel"><h2>Cycle price map</h2><p class="hint">Positive cycles buy on a downward touch of their PB level and target the next higher PS level. Negative cycles buy on a downward touch of their NB level and target the next higher NS level.</p><div class="table-wrap"><table><thead><tr><th>Cycle</th><th>PB buy</th><th>PS sell</th><th>NB buy</th><th>NS sell</th></tr></thead><tbody id="priceMapRows"></tbody></table></div></article></section>
+<section id="cycles" class="tab-page"><article class="panel"><div class="section-head"><div><p class="eyebrow">LIVE STATE</p><h2>Positive &amp; negative cycle monitor</h2></div><span class="tag amber">PAPER ORDERS</span></div><div class="table-wrap"><table><thead><tr><th>Cycle</th><th>Buy level</th><th>Sell target</th><th>Status</th><th>Entry</th><th>Qty</th></tr></thead><tbody id="cycleRows"></tbody></table></div></article></section>
+<section class="notice"><strong>Important:</strong> This version is still paper trading only. It has no broker integration and no real exchange feed. The polling timer uses simulated price ticks for testing; it does not fetch live NSE prices. Browser background suspension can pause polling. Do not connect real money based on this prototype.</section>
+</main><footer>TRADEPILOT LITE · CONFIGURABLE CYCLE ENGINE · PAPER MODE</footer><script src="app.js"></script></body></html>
