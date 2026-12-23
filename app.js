@@ -20,17 +20,29 @@ let lowerCash=initialCash/template.lowerLevels;for(let i=1;i<=template.lowerLeve
 return r}
 function calculateSettings(){
  const get=id=>{const el=$(id);return el?Number(el.value):0};
- const entry=get('entry'),step=get('stepSize'),budget=get('rangeBudget'),totalCapital=get('totalCapital'),perCycleTarget=get('minNet'),rangeTarget=get('totalTarget'),fee=get('brokerage')+get('otherCharges');
- const validInputs=entry>0&&step>0&&budget>0&&perCycleTarget>=0&&rangeTarget>=0&&fee>=0;
- let qty=0,net=0,required=0,cycles=0,ret=0;
- if(validInputs){qty=Math.max(1,Math.ceil((perCycleTarget+2*fee)/step));net=qty*step-2*fee;required=qty*entry+fee;cycles=net>0?Math.ceil(rangeTarget/net):0;ret=rangeTarget/budget*100;}
+ const entry=get('entry'),step=get('stepSize'),budget=get('rangeBudget'),perCycleTarget=get('minNet'),rangeTarget=get('totalTarget'),fee=get('brokerage')+get('otherCharges'),upperLevels=Math.max(0,Math.floor(get('upperLevels'))),lowerLevels=Math.max(0,Math.floor(get('lowerLevels')));
+ const validInputs=entry>0&&step>0&&budget>0&&perCycleTarget>=0&&rangeTarget>=0&&fee>=0&&upperLevels>0&&lowerLevels>0;
+ let qty=0,net=0,perCycleCapital=0,inventoryCapital=0,reserveCapital=0,practicalCapital=0,cycles=0,ret=0;
+ if(validInputs){
+  qty=Math.max(1,Math.ceil((perCycleTarget+2*fee)/step));
+  net=qty*step-2*fee;
+  perCycleCapital=qty*entry+fee;
+  inventoryCapital=qty*upperLevels*entry+fee;
+  reserveCapital=qty*Array.from({length:lowerLevels},(_,i)=>Math.max(0,entry-(i+1)*step)).reduce((x,y)=>x+y,0)+lowerLevels*fee;
+  practicalCapital=2*Math.max(inventoryCapital,reserveCapital);
+  cycles=net>0?Math.ceil(rangeTarget/net):0;
+  ret=practicalCapital>0?rangeTarget/practicalCapital*100:0;
+ }
  $('calcQty').textContent=validInputs?qty.toLocaleString('en-IN')+' units':'Enter valid inputs';
- $('calcCycleNet').textContent=validInputs?fmt(net):'—';$('calcRequiredCapital').textContent=validInputs?fmt(required):'—';
+ $('calcCycleNet').textContent=validInputs?fmt(net):'—';
+ $('calcRequiredCapital').textContent=validInputs?fmt(perCycleCapital):'—';
  $('calcCycles').textContent=validInputs?(rangeTarget===0?'0 cycles':net>0?cycles.toLocaleString('en-IN')+' cycles':'Not achievable'):'—';
  $('calcReturn').textContent=validInputs?ret.toFixed(2)+'%':'—';
- let status='—',note='Enter capital, grid step and profit targets to calculate the estimate.';
- if(validInputs){status=required<=budget?'Within range capital':'Capital shortfall';note='Assumes each completed cycle earns one grid step per unit and pays two order charges. The quantity is rounded up to meet the per-cycle target. '+(required<=budget?'':'The calculated quantity exceeds the range budget. ')+'Total cycles assume every cycle completes; this is not guaranteed.';}
- $('calcFeasibility').textContent=status;$('calcNote').textContent=note;
+ $('calcInitialCapital').textContent=validInputs?fmt(inventoryCapital):'—';
+ $('calcReserveCapital').textContent=validInputs?fmt(reserveCapital):'—';
+ $('calcPracticalCapital').textContent=validInputs?fmt(practicalCapital):'—';
+ $('calcFeasibility').textContent=validInputs?(budget>=practicalCapital?'Configured budget is sufficient':'Increase range capital'):'—';
+ $('calcNote').textContent=validInputs?'Model: buy '+qty.toLocaleString('en-IN')+' units per grid leg. Initial inventory funds all upper legs at equilibrium; reserve cash funds each lower leg at its buy level. The 50% / 50% split is preserved by sizing total range capital to twice the larger side. Fees are estimated per order. This is a conservative funding estimate, not a profit guarantee.':'Enter positive equilibrium, step, levels and capital to calculate the full-range allocation.';
 }
 function valid(){if(!settings.name.trim()||!settings.symbol.trim())return 'Enter a range name and ETF label.';if(settings.entry<=0||settings.step<=0||settings.lowerLevels<1||settings.upperLevels<1||settings.totalCapital<1000||settings.rangeBudget<1000)return 'Prices, levels and capital must be positive.';if(settings.initialPct<=0||settings.initialPct>=100)return 'Initial inventory percentage must be between 1 and 99.';if(settings.brokerage<0||settings.otherCharges<0||settings.minNet<0||settings.totalTarget<0)return 'Charges and profit targets cannot be negative.';if(settings.rangeBudget>settings.totalCapital)return 'Range budget cannot exceed total capital pool.';return ''}
 function readForm(){settings={name:$('rangeName').value.trim(),symbol:$('symbol').value.trim(),entry:+$('entry').value,step:+$('stepSize').value,lowerLevels:+$('lowerLevels').value,upperLevels:+$('upperLevels').value,totalCapital:+$('totalCapital').value,rangeBudget:+$('rangeBudget').value,initialPct:+$('initialPct').value,brokerage:+$('brokerage').value,otherCharges:+$('otherCharges').value,minNet:+$('minNet').value,totalTarget:+$('totalTarget').value,poll:+$('pollSeconds').value}}
